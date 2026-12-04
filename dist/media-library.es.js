@@ -876,13 +876,10 @@ function o5({ mode: e, ownerId: t }) {
     signInNeededWith: void 0
   })), o = _e(t);
   o.current = t;
-  const s = _e(!0);
-  Ce(
-    () => () => {
-      s.current = !1;
-    },
-    []
-  );
+  const s = _e(!1);
+  Ce(() => (s.current = !0, () => {
+    s.current = !1;
+  }), []);
   const u = n != null && n.accessToken && n.accessToken !== i.refused && FE(n, t) ? n : null, l = u == null ? void 0 : u.accessToken, c = u == null ? void 0 : u.expiresAt, f = !l && i.signInNeededWith === ((n == null ? void 0 : n.accessToken) ?? null), d = le(
     (b) => r5({ sso: r, staleToken: b, getOwnerId: () => o.current }),
     [r]
