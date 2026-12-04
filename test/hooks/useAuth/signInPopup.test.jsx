@@ -1,9 +1,10 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
   dropZone,
   GenerateImageStandalone,
+  panelText,
   postSignInAnswer,
   renderWidget,
   SSO_URL,
@@ -87,7 +88,7 @@ describe("signing in from the panel", () => {
   it("shows the panel in place of the image generator too", async () => {
     await renderSignInPanel(GenerateImageStandalone);
 
-    expect(screen.getByText("Sign in to open the Media Library.")).toBeTruthy();
+    expect(panelText()).not.toBeNull();
     expect(signInButton()).not.toBeNull();
   });
 });

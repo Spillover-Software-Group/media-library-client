@@ -34,7 +34,7 @@ describe("requests to the library API", () => {
     ]);
   });
 
-  it("renew once and retry a request the API refused", async () => {
+  it("are sent once more, with a renewed token, after a 401", async () => {
     const requests = await renderWithStoredToken([401]);
 
     await postSignInAnswer(

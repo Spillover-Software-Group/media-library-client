@@ -31,7 +31,7 @@ async function renderWithTokenExpiringSoon() {
 }
 
 describe("an expired stored token", () => {
-  it("is not used: the widget signs in again", async () => {
+  it("is not used", async () => {
     const requests = stubGraphQL();
     storeTokenInBrowser({ expiresInMs: -1000 });
 
@@ -55,7 +55,7 @@ describe("renewal before expiry", () => {
     expect(silentFrame()).not.toBeNull();
   });
 
-  it("keeps the library open while it renews and stores the new token", async () => {
+  it("keeps the library open while it renews", async () => {
     await renderWithTokenExpiringSoon();
     const zone = dropZone();
     await advanceTime(8 * MINUTE);
@@ -65,8 +65,19 @@ describe("renewal before expiry", () => {
       tokenResponse("renewed"),
     );
 
-    expect(storedToken().accessToken).toBe("renewed");
     expect(zone.isConnected).toBe(true);
+  });
+
+  it("stores the renewed token", async () => {
+    await renderWithTokenExpiringSoon();
+    await advanceTime(8 * MINUTE);
+
+    await postSignInAnswer(
+      silentFrame().contentWindow,
+      tokenResponse("renewed"),
+    );
+
+    expect(storedToken().accessToken).toBe("renewed");
   });
 
   it("does not renew while the page is hidden", async () => {

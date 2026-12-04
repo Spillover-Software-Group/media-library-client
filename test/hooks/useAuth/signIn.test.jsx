@@ -1,10 +1,10 @@
-import { screen } from "@testing-library/react";
+import { waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
   advanceTime,
-  DROP_ZONE_TEXT,
   dropZone,
+  panelText,
   postSignInAnswer,
   renderWidget,
   SSO_URL,
@@ -32,7 +32,7 @@ describe("signing in with no stored token", () => {
       tokenResponse("new-token"),
     );
 
-    expect(await screen.findByText(DROP_ZONE_TEXT)).toBeTruthy();
+    await waitFor(() => expect(dropZone()).not.toBeNull());
     expect(requests.map((r) => r.authorization)).toEqual(["Bearer new-token"]);
     expect(signInButton()).toBeNull();
   });
@@ -45,9 +45,20 @@ describe("signing in with no stored token", () => {
       error: "login_required",
     });
 
-    expect(screen.getByText("Sign in to open the Media Library.")).toBeTruthy();
-    expect(signInButton().type).toBe("button");
+    expect(panelText()).not.toBeNull();
+    expect(signInButton()).not.toBeNull();
     expect(dropZone()).toBeNull();
+  });
+
+  it("renders Sign in as a plain button, never a submit button", async () => {
+    stubGraphQL();
+    renderWidget();
+
+    await postSignInAnswer(silentFrame().contentWindow, {
+      error: "login_required",
+    });
+
+    expect(signInButton().type).toBe("button");
   });
 
   it("shows the sign-in panel when the silent sign-in has not answered in 10 seconds", async () => {

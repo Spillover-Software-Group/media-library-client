@@ -83,6 +83,8 @@ const SILENT_FRAME_TITLE = "Media Library sign-in";
 const silentFrame = () => screen.queryByTitle(SILENT_FRAME_TITLE);
 const signInButton = () => screen.queryByRole("button", { name: "Sign in" });
 const dropZone = () => screen.queryByText(DROP_ZONE_TEXT);
+const panelText = () =>
+  screen.queryByText("Sign in to open the Media Library.");
 
 // Runs `change` inside `act`, then lets the promise chains it starts run to their end.
 async function actAndSettle(change) {
@@ -127,10 +129,10 @@ export {
   actAndSettle,
   advanceTime,
   answerOpenSignIns,
-  DROP_ZONE_TEXT,
   dropZone,
   GenerateImageStandalone,
   GRAPHQL_URL,
+  panelText,
   postSignInAnswer,
   renderWidget,
   SSO_URL,
