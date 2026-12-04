@@ -11,10 +11,10 @@ import PrimaryButton from "./PrimaryButton";
 // stack where there is not, so the one panel fits a wide drop zone and a narrow column alike.
 const frameClasses = {
   // `MediaLibrary`: fills the host's container, with a floor for a container with no height.
-  library: "sml-h-full sml-min-h-[12rem]",
+  library: "sml-h-full sml-min-h-[12rem] sml-content-center",
   // `UploadAreaStandalone`: keeps the dashed outline of the drop zone it replaces.
   uploadArea:
-    "sml-h-full sml-rounded-md sml-border-2 sml-border-slate-300 sml-border-dashed",
+    "sml-h-full sml-content-center sml-rounded-md sml-border-2 sml-border-slate-300 sml-border-dashed",
   // `GenerateImageStandalone`: one row in the host's column.
   generateImage: "sml-py-6",
 };
