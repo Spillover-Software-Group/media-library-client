@@ -1,35 +1,60 @@
 import { useEffect, useState } from "react";
 
-// The token every widget on the page and every tab of this browser shares:
-// `{ accessToken, expiresAt (ISO 8601), ownerId }`. Tokens stored by earlier releases keep working.
+// The tokens every widget on the page and every tab of this browser share, one per host
+// `ownerId`: `{ tokens: [{ accessToken, expiresAt (ISO 8601), ownerId }, …] }`, newest last. One
+// entry per owner, so tabs whose hosts name different users (SENALYSIS passes its own session
+// token, which a tab keeps until it reloads) never take each other's token and never make each
+// other sign in again. A token stored by an earlier release (the entry itself, at the top level)
+// is read as a list of one.
 const storageKey = "mediaLibraryTokenData";
+const MAX_TOKENS = 5;
 
-// Tells the other widgets on this page that the token changed. The browser's own `storage` event
+// Tells the other widgets on this page that a token changed. The browser's own `storage` event
 // reaches only the other tabs.
 const changeEvent = "spillover-media-library-token";
 
 // Used only when the browser refuses localStorage, so a sign-in still lasts as long as the page.
-let unstoredToken = null;
+let unstoredTokens = [];
 
-function readToken() {
+function readTokens() {
   try {
-    return JSON.parse(window.localStorage.getItem(storageKey));
+    const stored = JSON.parse(window.localStorage.getItem(storageKey));
+    if (stored?.accessToken) return [stored];
+    return Array.isArray(stored?.tokens) ? stored.tokens : [];
   } catch {
-    return unstoredToken;
+    return unstoredTokens;
   }
 }
 
+const hasNoOwner = (ownerId) => ownerId === undefined || ownerId === null;
+
+// The token for `ownerId`. A host that has not said who its user is yet (`ownerId` undefined
+// while it loads) gets the most recent one.
+function tokenFor(tokens, ownerId) {
+  if (hasNoOwner(ownerId)) return tokens[tokens.length - 1] ?? null;
+  return tokens.find((token) => token.ownerId === ownerId) ?? null;
+}
+
+const readToken = (ownerId) => tokenFor(readTokens(), ownerId);
+
 function storeToken({ access_token, expires_in }, ownerId) {
-  unstoredToken = {
+  const token = {
     accessToken: access_token,
     expiresAt: new Date(Date.now() + expires_in * 1000).toISOString(),
     ownerId,
   };
+  unstoredTokens = [
+    ...readTokens().filter((stored) => stored.ownerId !== ownerId),
+    token,
+  ].slice(-MAX_TOKENS);
 
   try {
-    window.localStorage.setItem(storageKey, JSON.stringify(unstoredToken));
+    window.localStorage.setItem(
+      storageKey,
+      JSON.stringify({ tokens: unstoredTokens }),
+    );
   } catch {
-    // Kept in `unstoredToken` for this page instead.
+    // Kept in `unstoredTokens` for this page instead.
   }
 
   window.dispatchEvent(new Event(changeEvent));
@@ -38,14 +63,9 @@ function storeToken({ access_token, expires_in }, ownerId) {
 // Milliseconds left before `expiresAt`; NaN, which no comparison passes, for a token without one.
 const msUntil = (expiresAt) => Date.parse(expiresAt) - Date.now();
 
-// A host that has not said who its user is yet (`ownerId` undefined while it loads) can use any
-// stored token; a host that has said can use only the token stored for that user.
-const isOwnedBy = (token, ownerId) =>
-  ownerId === undefined || ownerId === null || token.ownerId === ownerId;
-
-// The stored token, kept current when another widget or tab stores a new one.
-function useStoredToken() {
-  const [token, setToken] = useState(readToken);
+// The stored token for `ownerId`, kept current when another widget or tab stores one.
+function useStoredToken(ownerId) {
+  const [tokens, setTokens] = useState(readTokens);
 
   useEffect(() => {
     const reread = (event) => {
@@ -54,7 +74,7 @@ function useStoredToken() {
         event.key === storageKey ||
         event.key === null
       ) {
-        setToken(readToken());
+        setTokens(readTokens());
       }
     };
 
@@ -67,7 +87,7 @@ function useStoredToken() {
     };
   }, []);
 
-  return token;
+  return tokenFor(tokens, ownerId);
 }
 
-export { isOwnedBy, msUntil, readToken, storeToken, useStoredToken };
+export { msUntil, readToken, storeToken, useStoredToken };

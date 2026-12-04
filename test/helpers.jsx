@@ -11,24 +11,43 @@ const GRAPHQL_URL = "http://localhost:3030/graphql";
 const OWNER_ID = "owner-1";
 const DROP_ZONE_TEXT = "Click or drag files here to upload";
 
-// A token as earlier releases stored it, so the stored format stays readable.
-function storeTokenInBrowser({
-  accessToken = "stored-token",
-  expiresInMs = 60 * 60 * 1000,
+const STORAGE_KEY = "mediaLibraryTokenData";
+const HOUR = 60 * 60 * 1000;
+
+const tokenEntry = ({
+  accessToken,
+  expiresInMs = HOUR,
   ownerId = OWNER_ID,
-} = {}) {
+}) => ({
+  accessToken,
+  expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
+  ownerId,
+});
+
+// A token as release 1.16 stored it, one entry at the top level, so that shape stays readable.
+function storeTokenInBrowser({ accessToken = "stored-token", ...rest } = {}) {
   window.localStorage.setItem(
-    "mediaLibraryTokenData",
-    JSON.stringify({
-      accessToken,
-      expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
-      ownerId,
-    }),
+    STORAGE_KEY,
+    JSON.stringify(tokenEntry({ accessToken, ...rest })),
   );
 }
 
-const storedToken = () =>
-  JSON.parse(window.localStorage.getItem("mediaLibraryTokenData"));
+// The tokens as this release stores them, one per owner, newest last.
+const storedTokens = () =>
+  JSON.parse(window.localStorage.getItem(STORAGE_KEY))?.tokens ?? [];
+const storedToken = (ownerId = OWNER_ID) =>
+  storedTokens().find((token) => token.ownerId === ownerId);
+
+// What another tab on this release does when it stores a token for its host's user: it replaces
+// that user's entry, and the browser tells this tab with a `storage` event.
+function storeTokenFromOtherTab(token) {
+  const tokens = [
+    ...storedTokens().filter((stored) => stored.ownerId !== token.ownerId),
+    tokenEntry(token),
+  ];
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ tokens }));
+  window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY }));
+}
 
 const tokenResponse = (accessToken) => ({
   access_token: accessToken,
@@ -145,6 +164,8 @@ export {
   silentFrames,
   standInWindow,
   storedToken,
+  storedTokens,
+  storeTokenFromOtherTab,
   storeTokenInBrowser,
   stubGraphQL,
   tokenResponse,

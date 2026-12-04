@@ -1,4 +1,4 @@
-import { isOwnedBy, msUntil, readToken, storeToken } from "./tokenStore";
+import { msUntil, readToken, storeToken } from "./tokenStore";
 
 // The library's `/sso` page signs in through Accounts and posts
 // `{ type: "SSO_CALLBACK", payload }` to the page that framed or opened it, where `payload` is the
@@ -12,8 +12,8 @@ const SILENT_ANSWER_MS = 10 * 1000;
 // ...but its answer is still taken until then. The library keeps a started sign-in for 15 minutes.
 const SILENT_FRAME_LIFETIME_MS = 2 * 60 * 1000;
 
-// Shared by every tab of the browser, so only one of them signs in at a time: the library keeps
-// its started sign-ins in one cookie, which two at the same moment would each overwrite.
+// Shared by every tab of the browser, so only one of them signs in at a time and the others use
+// the token it stores: each sign-in is an authorize at Accounts, and one is enough.
 const LOCK_NAME = "spillover-media-library-sign-in";
 
 const isTokenResponse = (payload) => Boolean(payload?.access_token);
@@ -70,12 +70,11 @@ function withSignInLock(task) {
 
 // The token another tab or widget stored while this one waited, when it can be used as it is.
 function freshStoredToken(staleToken, ownerId) {
-  const stored = readToken();
+  const stored = readToken(ownerId);
 
   return (
     stored?.accessToken &&
     stored.accessToken !== staleToken &&
-    isOwnedBy(stored, ownerId) &&
     msUntil(stored.expiresAt) > RENEW_BEFORE_MS
   );
 }
@@ -93,23 +92,25 @@ async function signInOnce({ sso, staleToken, getOwnerId }) {
   );
 }
 
-// One silent sign-in per page at a time: every widget on it waits for the same one.
+// One silent sign-in per page and owner at a time: every widget on it waits for the same one.
 const pendingSignIns = new Map();
 
 // Signs in without showing anything, and resolves with whether a usable token is now stored. A
 // token another tab or widget stored meanwhile is used as it is, unless it is `staleToken`.
 function signInSilently({ sso, staleToken, getOwnerId }) {
-  if (!pendingSignIns.has(sso)) {
+  const key = JSON.stringify([sso, getOwnerId() ?? null]);
+
+  if (!pendingSignIns.has(key)) {
     const signIn = withSignInLock(() =>
       signInOnce({ sso, staleToken, getOwnerId }),
     )
       .catch(() => false)
-      .finally(() => pendingSignIns.delete(sso));
+      .finally(() => pendingSignIns.delete(key));
 
-    pendingSignIns.set(sso, signIn);
+    pendingSignIns.set(key, signIn);
   }
 
-  return pendingSignIns.get(sso);
+  return pendingSignIns.get(key);
 }
 
 const POPUP_WIDTH = 480;

@@ -11,6 +11,7 @@ import {
   silentFrame,
   silentFrames,
   storedToken,
+  storeTokenFromOtherTab,
   storeTokenInBrowser,
   stubGraphQL,
   tokenResponse,
@@ -43,10 +44,7 @@ function otherTabSigningIn(locks) {
 
   return (accessToken) =>
     actAndSettle(() => {
-      storeTokenInBrowser({ accessToken });
-      window.dispatchEvent(
-        new StorageEvent("storage", { key: "mediaLibraryTokenData" }),
-      );
+      storeTokenFromOtherTab({ accessToken, ownerId: "owner-1" });
       finish();
     });
 }

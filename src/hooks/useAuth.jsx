@@ -11,19 +11,21 @@ import SignInPanel from "../components/SignInPanel";
 import { endpointsFor } from "../config";
 import { RENEW_BEFORE_MS, signInSilently } from "./auth/signIn";
 import {
-  isOwnedBy,
   msUntil,
   readToken,
   storeToken,
   useStoredToken,
 } from "./auth/tokenStore";
 
+// The Accounts app carries its own copy of this sign-in, in `accounts/src/frontend`
+// (`src/components/MediaLibrary/auth.jsx`): a fix here belongs there too.
+
 const authContext = createContext({});
 
 // Provider hook that creates auth object and handles state.
 function useProvideAuth({ mode, ownerId }) {
   const { sso } = endpointsFor(mode);
-  const stored = useStoredToken();
+  const stored = useStoredToken(ownerId);
 
   // `refused` is a token never to use again: one already expired when the widget mounted (timers
   // stop while a computer sleeps), or one the API refused even after a renewal.
@@ -47,11 +49,7 @@ function useProvideAuth({ mode, ownerId }) {
   }, []);
 
   const token =
-    stored?.accessToken &&
-    stored.accessToken !== state.refused &&
-    isOwnedBy(stored, ownerId)
-      ? stored
-      : null;
+    stored?.accessToken && stored.accessToken !== state.refused ? stored : null;
   const accessToken = token?.accessToken;
   const expiresAt = token?.expiresAt;
   const needsSignIn =
@@ -77,7 +75,7 @@ function useProvideAuth({ mode, ownerId }) {
       if (!signedIn && mounted.current) {
         setState((current) => ({
           ...current,
-          signInNeededWith: readToken()?.accessToken ?? null,
+          signInNeededWith: readToken(ownerIdRef.current)?.accessToken ?? null,
         }));
       }
     });
@@ -125,7 +123,7 @@ function useProvideAuth({ mode, ownerId }) {
     sso,
     needsSignIn,
     // Read when each request is sent, so a renewed token is used without rebuilding anything.
-    getAccessToken: () => readToken()?.accessToken,
+    getAccessToken: () => readToken(ownerIdRef.current)?.accessToken,
     renewRefused,
     requireSignIn,
     storePopupToken,

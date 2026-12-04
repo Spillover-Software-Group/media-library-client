@@ -261,7 +261,6 @@
         "src/components/AccountSwitcher.jsx",
         "src/components/MediaBrowser/index.jsx",
         "src/hooks/integrations/canva/useOpenOnCanvaAction.js",
-        "src/hooks/integrations/canva/useSaveDesignToMyMedia.js",
         "src/hooks/useFolder/index.js",
         "src/hooks/useOpenFilesAction.js"
       ],
