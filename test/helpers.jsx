@@ -81,8 +81,10 @@ function renderWidget(props = {}, Widget = UploadAreaStandalone) {
 
 const SILENT_FRAME_TITLE = "Media Library sign-in";
 const silentFrame = () => screen.queryByTitle(SILENT_FRAME_TITLE);
+const silentFrames = () => screen.queryAllByTitle(SILENT_FRAME_TITLE);
 const signInButton = () => screen.queryByRole("button", { name: "Sign in" });
 const dropZone = () => screen.queryByText(DROP_ZONE_TEXT);
+const dropZones = () => screen.queryAllByText(DROP_ZONE_TEXT);
 const panelText = () =>
   screen.queryByText("Sign in to open the Media Library.");
 
@@ -111,7 +113,7 @@ const postSignInAnswer = (source, payload) =>
 
 const answerOpenSignIns = () =>
   actAndSettle(() => {
-    for (const frame of screen.queryAllByTitle(SILENT_FRAME_TITLE)) {
+    for (const frame of silentFrames()) {
       postAnswer(frame.contentWindow, { error: "login_required" });
     }
   });
@@ -130,6 +132,7 @@ export {
   advanceTime,
   answerOpenSignIns,
   dropZone,
+  dropZones,
   GenerateImageStandalone,
   GRAPHQL_URL,
   panelText,
@@ -139,6 +142,7 @@ export {
   settle,
   signInButton,
   silentFrame,
+  silentFrames,
   standInWindow,
   storedToken,
   storeTokenInBrowser,
