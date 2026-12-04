@@ -19,10 +19,39 @@ const frameClasses = {
   generateImage: "sml-py-6",
 };
 
+// While the panel asks for a sign-in, it signs in silently again (`onRetry`) each time the person
+// comes back to the page, at most this often: they may have signed in to Accounts somewhere else
+// meanwhile, in another tab or in another app's "Sign in again".
+const RETRY_EVERY_MS = 15 * 1000;
+
 // Shown by `AuthProvider` in place of a component until there is a token: a spinner while it
 // signs in silently, then "Sign in", which opens the sign-in in a popup.
-function SignInPanel({ layout = "library", sso, signingIn, onToken }) {
+function SignInPanel({ layout = "library", sso, signingIn, onToken, onRetry }) {
   const popupRef = useRef(null);
+  const lastRetryAt = useRef(Number.NEGATIVE_INFINITY);
+
+  // Not while the page is hidden, nor while a popup sign-in is open. A retry that fails changes
+  // nothing on the panel; one that succeeds stores a token, which opens the library.
+  useEffect(() => {
+    if (signingIn) return;
+
+    const retry = () => {
+      if (document.visibilityState !== "visible") return;
+      if (popupRef.current && !popupRef.current.closed) return;
+      if (Date.now() - lastRetryAt.current < RETRY_EVERY_MS) return;
+
+      lastRetryAt.current = Date.now();
+      onRetry();
+    };
+
+    window.addEventListener("focus", retry);
+    document.addEventListener("visibilitychange", retry);
+
+    return () => {
+      window.removeEventListener("focus", retry);
+      document.removeEventListener("visibilitychange", retry);
+    };
+  }, [signingIn, onRetry]);
 
   // Only the latest popup is listened to. A popup closed without signing in leaves the panel as
   // it is, ready for another try.

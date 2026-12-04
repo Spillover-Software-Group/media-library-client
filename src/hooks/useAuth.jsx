@@ -17,8 +17,8 @@ import {
   useStoredToken,
 } from "./auth/tokenStore";
 
-// The Accounts app carries its own copy of this sign-in, in `accounts/src/frontend`
-// (`src/components/MediaLibrary/auth.jsx`): a fix here belongs there too.
+// The Accounts app carries its own copy of this sign-in and of `SignInPanel`, in
+// `accounts/src/frontend` (`src/components/MediaLibrary/auth.jsx`): a fix here belongs there too.
 
 const authContext = createContext({});
 
@@ -113,6 +113,13 @@ function useProvideAuth({ mode, ownerId }) {
     [renew, requireSignIn],
   );
 
+  // Signs in silently once more while the panel shows (see `SignInPanel`). The token the panel
+  // shows for is stale: one the API refused may still be stored and unexpired.
+  const retrySignIn = useCallback(
+    () => renew(state.signInNeededWith),
+    [renew, state.signInNeededWith],
+  );
+
   const storePopupToken = useCallback(
     (payload) => storeToken(payload, ownerIdRef.current),
     [],
@@ -126,6 +133,7 @@ function useProvideAuth({ mode, ownerId }) {
     getAccessToken: () => readToken(ownerIdRef.current)?.accessToken,
     renewRefused,
     requireSignIn,
+    retrySignIn,
     storePopupToken,
   };
 }
@@ -146,6 +154,7 @@ function AuthProvider({ children, mode, ownerId, layout }) {
       sso={auth.sso}
       signingIn={!auth.needsSignIn}
       onToken={auth.storePopupToken}
+      onRetry={auth.retrySignIn}
     />
   );
 }

@@ -1,13 +1,17 @@
-import { fireEvent } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  actAndSettle,
+  advanceTime,
   dropZone,
+  focusPage,
   GenerateImageStandalone,
   panelText,
   postSignInAnswer,
   renderWidget,
   SSO_URL,
+  setPageVisibility,
   signInButton,
   silentFrame,
   standInWindow,
@@ -90,5 +94,86 @@ describe("signing in from the panel", () => {
 
     expect(panelText()).not.toBeNull();
     expect(signInButton()).not.toBeNull();
+  });
+});
+
+// The person signed in to Accounts somewhere else (another tab, another app's "Sign in again")
+// while the panel showed, and comes back to this page.
+describe("signing in again when the person comes back to the page", () => {
+  const answerRetry = (payload) =>
+    postSignInAnswer(silentFrame().contentWindow, payload);
+
+  it("opens the library when the window regains focus with Accounts signed in", async () => {
+    await renderSignInPanel();
+
+    await focusPage();
+    await answerRetry(tokenResponse("signed-in-elsewhere"));
+
+    expect(dropZone()).not.toBeNull();
+    expect(signInButton()).toBeNull();
+  });
+
+  it("signs in silently again when the page becomes visible", async () => {
+    await renderSignInPanel();
+
+    await actAndSettle(() => setPageVisibility("visible"));
+
+    expect(silentFrame().src).toBe(`${SSO_URL}?prompt=none`);
+  });
+
+  it("starts no second sign-in on a focus within 15 seconds of the last", async () => {
+    vi.useFakeTimers();
+    await renderSignInPanel();
+    await focusPage();
+    await answerRetry({ error: "login_required" });
+
+    await advanceTime(14_999);
+    await focusPage();
+    expect(silentFrame()).toBeNull();
+
+    await advanceTime(1);
+    await focusPage();
+    expect(silentFrame()).not.toBeNull();
+  });
+
+  it("starts no sign-in when the page becomes hidden", async () => {
+    await renderSignInPanel();
+
+    await actAndSettle(() => setPageVisibility("hidden"));
+
+    expect(silentFrame()).toBeNull();
+  });
+
+  it("keeps the panel as it is while the sign-in runs and after it fails", async () => {
+    await renderSignInPanel();
+
+    await focusPage();
+    expect(silentFrame()).not.toBeNull();
+    expect(panelText()).not.toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+
+    await answerRetry({ error: "login_required" });
+    expect(panelText()).not.toBeNull();
+    expect(signInButton()).not.toBeNull();
+    expect(dropZone()).toBeNull();
+  });
+
+  it("starts no sign-in while the popup sign-in is open", async () => {
+    await renderSignInPanel();
+    clickSignIn();
+
+    await focusPage();
+
+    expect(silentFrame()).toBeNull();
+  });
+
+  it("signs in silently again once the popup closes without signing in", async () => {
+    await renderSignInPanel();
+    const { popup } = clickSignIn();
+    popup.close();
+
+    await focusPage();
+
+    expect(silentFrame()).not.toBeNull();
   });
 });

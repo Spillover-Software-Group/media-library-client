@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   dropZone,
+  focusPage,
   GRAPHQL_URL,
   postSignInAnswer,
   renderWidget,
@@ -69,5 +70,18 @@ describe("requests to the library API", () => {
 
     expect(requests).toHaveLength(1);
     expect(signInButton()).not.toBeNull();
+  });
+
+  it("are sent with a new token when the person comes back signed in after a refusal", async () => {
+    const requests = await renderWithStoredToken([401]);
+    await postSignInAnswer(silentFrame().contentWindow, {
+      error: "login_required",
+    });
+
+    await focusPage();
+    await postSignInAnswer(silentFrame().contentWindow, tokenResponse("new"));
+
+    await waitFor(() => expect(dropZone()).not.toBeNull());
+    expect(sentTokens(requests)).toEqual(["Bearer old", "Bearer new"]);
   });
 });

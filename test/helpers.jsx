@@ -137,14 +137,28 @@ const answerOpenSignIns = () =>
     }
   });
 
-// A real window to stand in for a popup or another frame: jsdom opens no popups.
+// A real window to stand in for a popup or another frame: jsdom opens no popups. As a popup does,
+// it reads as `closed` once it is closed.
 function standInWindow() {
   const frame = document.createElement("iframe");
   document.body.appendChild(frame);
-  return frame.contentWindow;
+  return Object.defineProperties(frame.contentWindow, {
+    closed: { get: () => !frame.isConnected },
+    close: { value: () => frame.remove() },
+  });
 }
 
 const advanceTime = (ms) => actAndSettle(() => vi.advanceTimersByTime(ms));
+
+// What the browser does when the person switches to this tab (`visible`) or away from it.
+function setPageVisibility(state) {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+  document.dispatchEvent(new Event("visibilitychange"));
+}
+
+// What the browser does when the person comes back to this window from another one.
+const focusPage = () =>
+  actAndSettle(() => window.dispatchEvent(new Event("focus")));
 
 export {
   actAndSettle,
@@ -152,12 +166,14 @@ export {
   answerOpenSignIns,
   dropZone,
   dropZones,
+  focusPage,
   GenerateImageStandalone,
   GRAPHQL_URL,
   panelText,
   postSignInAnswer,
   renderWidget,
   SSO_URL,
+  setPageVisibility,
   settle,
   signInButton,
   silentFrame,

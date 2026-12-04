@@ -6,6 +6,7 @@ import {
   dropZone,
   postSignInAnswer,
   renderWidget,
+  setPageVisibility,
   settle,
   silentFrame,
   storedToken,
@@ -15,11 +16,6 @@ import {
 } from "../../helpers";
 
 const MINUTE = 60 * 1000;
-
-function setPageVisibility(state) {
-  vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
-  document.dispatchEvent(new Event("visibilitychange"));
-}
 
 // A stored token with 10 minutes left, so its renewal is due in 8.
 async function renderWithTokenExpiringSoon() {
