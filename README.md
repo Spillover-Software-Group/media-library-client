@@ -27,8 +27,8 @@ npm install
 npm start          # Vite dev server on :1234, serving the dummy harness app
 ```
 
-Or from the orchestrator repo: `dip up -d`, then `dip c s` for this dev server and `dip c npm …` for any
-npm command.
+Or from the orchestrator repo: `dip up -d`, then `dip c s` for this dev server, `dip c test` for the
+suite and `dip c npm …` for any npm command.
 
 `package.json` names the exact Node and npm this package develops with under `devEngines`, so npm
 stops with an `EBADDEVENGINES` error under any other pair rather than writing a lockfile the next
@@ -46,9 +46,10 @@ npm start          # Vite dev server on :1234
 npm run build      # dist/media-library.es.js + dist/style.css
 npm run check      # biome check && knip - lint, format and dead-code check, read-only
 npm run fix        # biome check --write (lint + format, autofix)
+npm test           # Vitest suite under jsdom, single run
 ```
 
-There is no test suite, so `npm run check` is as far as verification goes here.
+`npm run check`, `npm test` and `npm run build` together verify a change. The tests live under `test/`.
 
 ## Releasing
 
@@ -70,5 +71,5 @@ dependencies and externals — **never bundle them**.
 The embedding is the source of most of this library's unusual rules: no native `<form>` or default-submit
 buttons, Tailwind classes prefixed `sml-` with preflight disabled, Font Awesome class strings supplied by
 the host, and React 16 compatibility. [`AGENTS.md`](AGENTS.md) has the full list and the reasons, along
-with the provider stack, the SSO iframe flow, the Apollo reactive-var state, and how the media browsers
+with the provider stack, the sign-in flow, the Apollo reactive-var state, and how the media browsers
 and file actions fit together. `CLAUDE.md` is a symlink to it.

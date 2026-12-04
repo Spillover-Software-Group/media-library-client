@@ -1,6 +1,6 @@
 {
   "name": "@spillover/media-library",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "description": "Media Library react component",
   "license": "UNLICENSED",
   "private": true,
@@ -12,12 +12,10 @@
   "dependencies": {
     "@apollo/client": "^3.11.4",
     "apollo-upload-client": "^18.0.1",
-    "apollo3-cache-persist": "^0.15.0",
     "chonky": "^2.3.2",
     "chonky-icon-fontawesome": "^2.3.2",
     "formik": "^2.4.6",
     "graphql": "^16.9.0",
-    "luxon": "^3.5.0",
     "react-dnd": "^11",
     "react-dnd-html5-backend": "^11",
     "react-select": "^5.8.0",
@@ -27,10 +25,13 @@
   "devDependencies": {
     "@biomejs/biome": "2.5.10",
     "@fortawesome/fontawesome-free": "^6.6.0",
+    "@testing-library/react": "12.1.5",
     "@vitejs/plugin-react-swc": "^3.7.0",
+    "jsdom": "29.1.1",
     "knip": "^5.88.1",
     "tailwindcss": "^3.4.9",
-    "vite": "^5.4.0"
+    "vite": "^5.4.0",
+    "vitest": "3.2.7"
   },
   "peerDependencies": {
     "react": ">= 16",
@@ -42,7 +43,8 @@
     "//": "HACK: hack for React 16",
     "postbuild": "perl -pi -e 's/\\.useInsertionEffect/[\"useInsertion\"+\"Effect\"]/g' ./dist/media-library.es.js",
     "check": "biome check --error-on-warnings . && knip",
-    "fix": "biome check --write ."
+    "fix": "biome check --write .",
+    "test": "vitest run"
   },
   "engines": {
     "node": ">= 16"

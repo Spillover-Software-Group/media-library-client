@@ -1,146 +1,168 @@
-import { DateTime } from "luxon";
-import { createContext, useCallback, useContext, useRef } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
-import config, { endpointsFor } from "../config";
-import useEventListener from "./useEventListener";
-import useLocalStorage from "./useLocalStorage";
+import SignInPanel from "../components/SignInPanel";
+import { endpointsFor } from "../config";
+import { RENEW_BEFORE_MS, signInSilently } from "./auth/signIn";
+import {
+  msUntil,
+  readToken,
+  storeToken,
+  useStoredToken,
+} from "./auth/tokenStore";
 
-class TokenData {
-  constructor(data) {
-    this.accessToken = data.accessToken;
-    this.expiresAt = data.expiresAt;
-    this.ownerId = data.ownerId;
-  }
+// The Accounts app carries its own copy of this sign-in and of `SignInPanel`, in
+// `accounts/src/frontend` (`src/components/MediaLibrary/auth.jsx`): a fix here belongs there too.
 
-  static fromOAuthResponse(data, ownerId) {
-    return new TokenData({
-      accessToken: data.access_token,
-      expiresAt: DateTime.now().plus({ seconds: data.expires_in }),
-      ownerId,
-    });
-  }
+const authContext = createContext({});
 
-  static fromStored(data) {
-    return new TokenData({
-      ...data,
-      expiresAt: DateTime.fromISO(data.expiresAt),
-    });
-  }
+// Provider hook that creates auth object and handles state.
+function useProvideAuth({ mode, ownerId }) {
+  const { sso } = endpointsFor(mode);
+  const stored = useStoredToken(ownerId);
 
-  get dataForStorage() {
-    return {
-      accessToken: this.accessToken,
-      expiresAt: this.expiresAt.toISO(),
-      ownerId: this.ownerId,
+  // `refused` is a token never to use again: one already expired when the widget mounted (timers
+  // stop while a computer sleeps), or one the API refused even after a renewal.
+  // `signInNeededWith` is the stored token (null for none) that was there when a silent sign-in
+  // failed: the panel shows until the stored token changes.
+  const [state, setState] = useState(() => ({
+    refused: msUntil(stored?.expiresAt) > 0 ? null : stored?.accessToken,
+    signInNeededWith: undefined,
+  }));
+
+  const ownerIdRef = useRef(ownerId);
+  ownerIdRef.current = ownerId;
+  // Set in the effect body, not only cleared in its cleanup: React 18's StrictMode unmounts and
+  // mounts again once in development, and a ref only ever cleared would stay false.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
     };
-  }
+  }, []);
 
-  get expiresIn() {
-    return this.expiresAt.diffNow();
-  }
+  const token =
+    stored?.accessToken && stored.accessToken !== state.refused ? stored : null;
+  const accessToken = token?.accessToken;
+  const expiresAt = token?.expiresAt;
+  const needsSignIn =
+    !accessToken && state.signInNeededWith === (stored?.accessToken ?? null);
 
-  get isExpired() {
-    return this.expiresIn.as("milliseconds") <= 0;
-  }
+  const renew = useCallback(
+    (staleToken) =>
+      signInSilently({ sso, staleToken, getOwnerId: () => ownerIdRef.current }),
+    [sso],
+  );
 
-  get isValid() {
-    return !this.isExpired;
-  }
-}
+  const requireSignIn = useCallback((refusedToken) => {
+    if (mounted.current) {
+      setState({ refused: refusedToken, signInNeededWith: refusedToken });
+    }
+  }, []);
 
-function SSOFrame({ mode, onComplete }) {
-  const iframeRef = useRef();
+  // No usable token: sign in silently, and ask for a sign-in when that fails.
+  useEffect(() => {
+    if (accessToken || needsSignIn) return;
 
-  const handleSSOMessage = useCallback(
-    (e) => {
-      if (iframeRef.current?.contentWindow !== e.source) return;
-      if (config.isDev) console.log("Received message", e);
+    renew().then((signedIn) => {
+      if (!signedIn && mounted.current) {
+        setState((current) => ({
+          ...current,
+          signInNeededWith: readToken(ownerIdRef.current)?.accessToken ?? null,
+        }));
+      }
+    });
+  }, [accessToken, needsSignIn, renew]);
 
-      const {
-        data: { type, payload },
-      } = e;
+  // Renew shortly before the token expires, only while the page is visible: a hidden tab has no
+  // use for a token, and each renewal is a sign-in at Accounts.
+  useEffect(() => {
+    if (!accessToken) return;
 
-      if (onComplete && type == "SSO_CALLBACK") onComplete(payload);
+    const renewIfDue = () => {
+      if (document.visibilityState !== "visible") return;
+      if (msUntil(expiresAt) > RENEW_BEFORE_MS) return;
+      renew(accessToken);
+    };
+
+    const timer = setTimeout(renewIfDue, msUntil(expiresAt) - RENEW_BEFORE_MS);
+    document.addEventListener("visibilitychange", renewIfDue);
+
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", renewIfDue);
+    };
+  }, [accessToken, expiresAt, renew]);
+
+  // For a request the API refused with `refusedToken`: renews once, and asks for a sign-in when
+  // that fails.
+  const renewRefused = useCallback(
+    async (refusedToken) => {
+      if (await renew(refusedToken)) return;
+
+      requireSignIn(refusedToken);
+      throw new Error("Media Library sign-in needed");
     },
-    [iframeRef, onComplete],
+    [renew, requireSignIn],
   );
 
-  useEventListener("message", handleSSOMessage);
-
-  return (
-    <iframe
-      ref={iframeRef}
-      src={endpointsFor(mode).sso}
-      className="sml-w-full sml-h-full sml-border-0"
-    />
+  // Signs in silently once more while the panel shows (see `SignInPanel`). The token the panel
+  // shows for is stale: one the API refused may still be stored and unexpired.
+  const retrySignIn = useCallback(
+    () => renew(state.signInNeededWith),
+    [renew, state.signInNeededWith],
   );
+
+  const storePopupToken = useCallback(
+    (payload) => storeToken(payload, ownerIdRef.current),
+    [],
+  );
+
+  return {
+    accessToken,
+    sso,
+    needsSignIn,
+    // Read when each request is sent, so a renewed token is used without rebuilding anything.
+    getAccessToken: () => readToken(ownerIdRef.current)?.accessToken,
+    renewRefused,
+    requireSignIn,
+    retrySignIn,
+    storePopupToken,
+  };
 }
 
-const authContext = createContext({
-  isAuthenticated: false,
-  tokenData: null,
-  reauth: () => {},
-  ssoCompleteHandler: () => {},
-});
+// Renders its children once there is a token for the host's `ownerId`; until then, a spinner
+// while it signs in silently and a sign-in panel when that fails. `layout` fits the panel to the
+// component it stands in for (see `SignInPanel`).
+function AuthProvider({ children, mode, ownerId, layout }) {
+  const auth = useProvideAuth({ mode, ownerId });
 
-// Provider component that wraps your app and makes auth object
-// available to any child component that calls useAuth().
-function AuthProvider({ children, mode, ownerId }) {
-  const auth = useProvideAuth({ ownerId });
-
-  if (auth.isAuthenticated) {
+  if (auth.accessToken) {
     return <authContext.Provider value={auth}>{children}</authContext.Provider>;
   }
 
-  return <SSOFrame mode={mode} onComplete={auth.ssoCompleteHandler} />;
+  return (
+    <SignInPanel
+      layout={layout}
+      sso={auth.sso}
+      signingIn={!auth.needsSignIn}
+      onToken={auth.storePopupToken}
+      onRetry={auth.retrySignIn}
+    />
+  );
 }
 
 // Hook for child components to get the auth object
 // and re-render when it changes.
 function useAuth() {
   return useContext(authContext);
-}
-
-const tokenDataStorageKey = "mediaLibraryTokenData";
-
-// Provider hook that creates auth object and handles state.
-function useProvideAuth({ ownerId }) {
-  let tokenData;
-
-  const [storedTokenData, storeTokenData] =
-    useLocalStorage(tokenDataStorageKey);
-
-  const ssoCompleteHandler = (data) => {
-    if (data.error) {
-      console.error("SSO callback error", data.error);
-      return;
-    }
-
-    const newTokenData = TokenData.fromOAuthResponse(data, ownerId);
-    storeTokenData(newTokenData.dataForStorage);
-  };
-
-  const reauth = () => {
-    if (config.isDev) console.log("Reauthenticating...");
-    storeTokenData(null);
-  };
-
-  if (storedTokenData) {
-    if (ownerId !== storedTokenData.ownerId) {
-      reauth();
-    } else {
-      tokenData = TokenData.fromStored(storedTokenData);
-    }
-  }
-
-  const isAuthenticated = !!tokenData?.accessToken;
-
-  return {
-    accessToken: tokenData?.accessToken,
-    isAuthenticated,
-    reauth,
-    ssoCompleteHandler,
-  };
 }
 
 export default useAuth;

@@ -1,5 +1,5 @@
+import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react-swc";
-import path from "path";
 import { defineConfig } from "vite";
 
 // https://vitejs.dev/config/
@@ -11,8 +11,7 @@ export default defineConfig({
   },
   build: {
     lib: {
-      // eslint-disable-next-line no-undef
-      entry: path.resolve(__dirname, "src/main.jsx"),
+      entry: fileURLToPath(new URL("src/main.jsx", import.meta.url)),
       formats: ["es"],
       // Force extension to .es
       fileName: () => "media-library.es.js",
@@ -20,5 +19,10 @@ export default defineConfig({
     rollupOptions: {
       external: ["react", "react-dom"],
     },
+  },
+  test: {
+    environment: "jsdom",
+    include: ["test/**/*.test.{js,jsx}"],
+    setupFiles: ["test/setup.js"],
   },
 });
