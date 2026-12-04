@@ -36,13 +36,15 @@ function useProvideAuth({ mode, ownerId }) {
 
   const ownerIdRef = useRef(ownerId);
   ownerIdRef.current = ownerId;
-  const mounted = useRef(true);
-  useEffect(
-    () => () => {
+  // Set in the effect body, not only cleared in its cleanup: React 18's StrictMode unmounts and
+  // mounts again once in development, and a ref only ever cleared would stay false.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
       mounted.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const token =
     stored?.accessToken &&
