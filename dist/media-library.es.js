@@ -801,9 +801,9 @@ function Hi({ type: e = "submit", ...t }) {
 }
 const s5 = {
   // `MediaLibrary`: fills the host's container, with a floor for a container with no height.
-  library: "sml-h-full sml-min-h-[12rem]",
+  library: "sml-h-full sml-min-h-[12rem] sml-content-center",
   // `UploadAreaStandalone`: keeps the dashed outline of the drop zone it replaces.
-  uploadArea: "sml-h-full sml-rounded-md sml-border-2 sml-border-slate-300 sml-border-dashed",
+  uploadArea: "sml-h-full sml-content-center sml-rounded-md sml-border-2 sml-border-slate-300 sml-border-dashed",
   // `GenerateImageStandalone`: one row in the host's column.
   generateImage: "sml-py-6"
 };
