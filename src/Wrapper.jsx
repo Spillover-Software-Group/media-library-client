@@ -1,9 +1,8 @@
-import { ApolloClient, ApolloLink } from "@apollo/client/core";
+import { ApolloClient, ApolloLink, Observable } from "@apollo/client/core";
 import { setContext } from "@apollo/client/link/context";
-import { onError } from "@apollo/client/link/error";
 import { ApolloProvider } from "@apollo/client/react";
 import createUploadLink from "apollo-upload-client/createUploadLink.mjs";
-import { useEffect, useState } from "react";
+import { useMemo, useRef } from "react";
 import { ToastContainer } from "react-toastify";
 
 // Ahead of the app stylesheet on purpose: both end up in one bundled `style.css`
@@ -19,38 +18,73 @@ import { AccountsProvider } from "./hooks/useAccounts.jsx";
 import useAuth from "./hooks/useAuth";
 import { OptionsProvider } from "./hooks/useOptions";
 
-// Not async: nothing in the body awaits. The sole caller (`init`, below) already wraps its call in
-// its own async function whose rejection is caught by `.catch(console.error)`, so a synchronous
-// throw here still propagates the same way.
-function setupClient({ mode, accessToken, reauth }) {
+// On a 401, renews the token once and sends the operation again; a second 401 asks for a sign-in.
+// `auth` is a ref, so the link always reaches the provider's current functions.
+const renewOnRefusalLink = (auth) =>
+  new ApolloLink(
+    (operation, forward) =>
+      new Observable((observer) => {
+        let subscription;
+        let closed = false;
+
+        const send = (isRetry) => {
+          subscription = forward(operation).subscribe({
+            next: (result) => observer.next(result),
+            complete: () => observer.complete(),
+            error: (error) => {
+              if (error?.statusCode !== 401) {
+                console.error(error);
+                observer.error(error);
+                return;
+              }
+
+              const { accessToken } = operation.getContext();
+
+              if (isRetry) {
+                auth.current.requireSignIn(accessToken);
+                observer.error(error);
+                return;
+              }
+
+              auth.current.renewRefused(accessToken).then(
+                () => !closed && send(true),
+                (renewError) => observer.error(renewError),
+              );
+            },
+          });
+        };
+
+        send(false);
+
+        return () => {
+          closed = true;
+          subscription.unsubscribe();
+        };
+      }),
+  );
+
+function setupClient({ mode, auth }) {
   // This replaces `createHttpLink` to allow multipart (file upload) requests.
   const httpLink = createUploadLink({ uri: endpointsFor(mode).graphql });
 
+  // The token is read as each request goes out, and kept in the operation's context so a 401 can
+  // say which token was refused.
   const authLink = setContext((_, { headers }) => {
-    const authorization = accessToken ? `Bearer ${accessToken}` : "";
+    const accessToken = auth.current.getAccessToken();
 
     return {
+      accessToken,
       headers: {
         ...headers,
-        authorization,
+        authorization: accessToken ? `Bearer ${accessToken}` : "",
       },
     };
   });
 
-  // Re-authenticate on auth errors.
-  const errorLink = onError(({ networkError }) => {
-    if (!networkError) return;
-
-    console.error(networkError);
-    if (networkError.statusCode === 401) reauth();
-  });
-
-  const client = new ApolloClient({
-    link: ApolloLink.from([errorLink, authLink, httpLink]),
+  return new ApolloClient({
+    link: ApolloLink.from([renewOnRefusalLink(auth), authLink, httpLink]),
     cache,
   });
-
-  return client;
 }
 
 function Wrapper({
@@ -71,22 +105,10 @@ function Wrapper({
   isFullPage,
   icons = {},
 }) {
-  const { isAuthenticated, accessToken, reauth } = useAuth();
+  const auth = useRef();
+  auth.current = useAuth();
 
-  if (!isAuthenticated)
-    return <h2>Not authenticated. Try refreshing the page.</h2>;
-
-  const [client, setClient] = useState();
-
-  useEffect(() => {
-    async function init() {
-      setClient(await setupClient({ mode, accessToken, reauth }));
-    }
-
-    init().catch(console.error);
-  }, [mode, accessToken]);
-
-  if (!client) return <h2>Initializing...</h2>;
+  const client = useMemo(() => setupClient({ mode, auth }), [mode]);
 
   const options = {
     handleSelected,

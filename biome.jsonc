@@ -72,8 +72,7 @@
         "noShadow": "error",
         "useAwait": "error",
         "noUnusedExpressions": "error",
-        // Test hygiene, at a zero baseline. There is no test suite yet, but the ceiling is cheap to
-        // hold from day one and applies the moment one exists.
+        // Test hygiene, at a zero baseline.
         "noExportsInTest": "error",
         "noMisplacedAssertion": "error"
       },
@@ -171,16 +170,6 @@
       }
     },
     {
-      "includes": ["src/hooks/useAuth.jsx"],
-      "linter": {
-        "rules": {
-          "a11y": {
-            "useIframeTitle": "off"
-          }
-        }
-      }
-    },
-    {
       "includes": [
         "src/components/Sidebar.jsx",
         "src/components/UploadAreaStandalone.jsx",
@@ -220,16 +209,6 @@
         "rules": {
           "complexity": {
             "noUselessFragments": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/hooks/useEventListener.js"],
-      "linter": {
-        "rules": {
-          "complexity": {
-            "useOptionalChain": "off"
           }
         }
       }
@@ -279,14 +258,11 @@
     },
     {
       "includes": [
-        "src/Wrapper.jsx",
         "src/components/AccountSwitcher.jsx",
         "src/components/MediaBrowser/index.jsx",
         "src/hooks/integrations/canva/useOpenOnCanvaAction.js",
         "src/hooks/integrations/canva/useSaveDesignToMyMedia.js",
-        "src/hooks/useAuth.jsx",
         "src/hooks/useFolder/index.js",
-        "src/hooks/useLocalStorage.js",
         "src/hooks/useOpenFilesAction.js"
       ],
       "linter": {
@@ -298,10 +274,7 @@
       }
     },
     {
-      "includes": [
-        "src/Wrapper.jsx",
-        "src/components/MediaBrowser/GenerateImage.jsx"
-      ],
+      "includes": ["src/components/MediaBrowser/GenerateImage.jsx"],
       "linter": {
         "rules": {
           "correctness": {
@@ -358,26 +331,6 @@
         "rules": {
           "security": {
             "noDangerouslySetInnerHtml": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": ["vite.config.js"],
-      "linter": {
-        "rules": {
-          "style": {
-            "useNodejsImportProtocol": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/hooks/useAuth.jsx"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noDoubleEquals": "off"
           }
         }
       }
