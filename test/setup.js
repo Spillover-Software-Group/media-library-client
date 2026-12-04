@@ -11,11 +11,13 @@ afterEach(async () => {
   // Testing Library cleans up by itself only where `afterEach` is a global, and this suite imports
   // it from vitest instead.
   cleanup();
+  // The Apollo cache lives in module scope too. Its watches go with it, or the reset would send
+  // the queries of unmounted widgets again.
+  await cache.reset({ discardWatches: true });
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   window.localStorage.clear();
   // Stand-in popups live outside what `cleanup` unmounts.
   document.body.replaceChildren();
-  await cache.reset();
 });

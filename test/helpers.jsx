@@ -27,8 +27,8 @@ function storeTokenInBrowser({
   );
 }
 
-const storedAccessToken = () =>
-  JSON.parse(window.localStorage.getItem("mediaLibraryTokenData"))?.accessToken;
+const storedToken = () =>
+  JSON.parse(window.localStorage.getItem("mediaLibraryTokenData"));
 
 const tokenResponse = (accessToken) => ({
   access_token: accessToken,
@@ -69,9 +69,15 @@ function stubGraphQL(statuses = []) {
 }
 
 // Renders a widget the way a host does. The drop zone is the lightest of the exports; the
-// default export is left out because its file browser warns on import.
-const renderWidget = (props = {}, Widget = UploadAreaStandalone) =>
-  render(<Widget mode="development" ownerId={OWNER_ID} {...props} />);
+// default export is left out because its file browser warns on import. `setProps` renders it
+// again with other props, as a host does.
+function renderWidget(props = {}, Widget = UploadAreaStandalone) {
+  const element = (more) => (
+    <Widget mode="development" ownerId={OWNER_ID} {...props} {...more} />
+  );
+  const result = render(element());
+  return { ...result, setProps: (more) => result.rerender(element(more)) };
+}
 
 const SILENT_FRAME_TITLE = "Media Library sign-in";
 const silentFrame = () => screen.queryByTitle(SILENT_FRAME_TITLE);
@@ -85,6 +91,9 @@ async function actAndSettle(change) {
     await Promise.resolve();
   });
 }
+
+// Lets pending promise chains (a fetch answering, say) run to their end.
+const settle = () => actAndSettle(() => undefined);
 
 const postAnswer = (source, payload) =>
   window.dispatchEvent(
@@ -125,10 +134,11 @@ export {
   postSignInAnswer,
   renderWidget,
   SSO_URL,
+  settle,
   signInButton,
   silentFrame,
   standInWindow,
-  storedAccessToken,
+  storedToken,
   storeTokenInBrowser,
   stubGraphQL,
   tokenResponse,

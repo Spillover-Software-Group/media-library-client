@@ -27,9 +27,11 @@ function useProvideAuth({ mode, ownerId }) {
 
   // `refused` is a token never to use again: one already expired when the widget mounted (timers
   // stop while a computer sleeps), or one the API refused even after a renewal.
+  // `signInNeededWith` is the stored token (null for none) that was there when a silent sign-in
+  // failed: the panel shows until the stored token changes.
   const [state, setState] = useState(() => ({
     refused: msUntil(stored?.expiresAt) > 0 ? null : stored?.accessToken,
-    needsSignIn: false,
+    signInNeededWith: undefined,
   }));
 
   const ownerIdRef = useRef(ownerId);
@@ -50,6 +52,8 @@ function useProvideAuth({ mode, ownerId }) {
       : null;
   const accessToken = token?.accessToken;
   const expiresAt = token?.expiresAt;
+  const needsSignIn =
+    !accessToken && state.signInNeededWith === (stored?.accessToken ?? null);
 
   const renew = useCallback(
     (staleToken) =>
@@ -58,25 +62,24 @@ function useProvideAuth({ mode, ownerId }) {
   );
 
   const requireSignIn = useCallback((refusedToken) => {
-    if (mounted.current) setState({ refused: refusedToken, needsSignIn: true });
+    if (mounted.current) {
+      setState({ refused: refusedToken, signInNeededWith: refusedToken });
+    }
   }, []);
 
   // No usable token: sign in silently, and ask for a sign-in when that fails.
   useEffect(() => {
-    if (accessToken) {
-      setState((current) =>
-        current.needsSignIn ? { ...current, needsSignIn: false } : current,
-      );
-      return;
-    }
-    if (state.needsSignIn) return;
+    if (accessToken || needsSignIn) return;
 
     renew().then((signedIn) => {
       if (!signedIn && mounted.current) {
-        setState((current) => ({ ...current, needsSignIn: true }));
+        setState((current) => ({
+          ...current,
+          signInNeededWith: readToken()?.accessToken ?? null,
+        }));
       }
     });
-  }, [accessToken, state.needsSignIn, renew]);
+  }, [accessToken, needsSignIn, renew]);
 
   // Renew shortly before the token expires, only while the page is visible: a hidden tab has no
   // use for a token, and each renewal is a sign-in at Accounts.
@@ -118,7 +121,7 @@ function useProvideAuth({ mode, ownerId }) {
   return {
     accessToken,
     sso,
-    needsSignIn: state.needsSignIn,
+    needsSignIn,
     // Read when each request is sent, so a renewed token is used without rebuilding anything.
     getAccessToken: () => readToken()?.accessToken,
     renewRefused,
