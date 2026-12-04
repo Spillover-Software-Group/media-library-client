@@ -12,7 +12,7 @@ import {
   storeTokenInBrowser,
   stubGraphQL,
   tokenResponse,
-} from "./helpers";
+} from "../../helpers";
 
 const MINUTE = 60 * 1000;
 

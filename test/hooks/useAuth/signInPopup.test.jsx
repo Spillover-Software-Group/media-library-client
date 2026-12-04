@@ -12,7 +12,7 @@ import {
   standInWindow,
   stubGraphQL,
   tokenResponse,
-} from "./helpers";
+} from "../../helpers";
 
 // Renders a widget whose silent sign-in found nobody signed in, so it shows the panel.
 async function renderSignInPanel(Widget) {

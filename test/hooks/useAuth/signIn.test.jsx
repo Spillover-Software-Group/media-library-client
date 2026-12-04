@@ -12,7 +12,7 @@ import {
   silentFrame,
   stubGraphQL,
   tokenResponse,
-} from "./helpers";
+} from "../../helpers";
 
 describe("signing in with no stored token", () => {
   it("signs in silently in a hidden frame", () => {

@@ -8,7 +8,7 @@ import {
   storedToken,
   storeTokenInBrowser,
   stubGraphQL,
-} from "./helpers";
+} from "../../helpers";
 
 // The lock every tab of the browser takes before it signs in.
 const LOCK_NAME = "spillover-media-library-sign-in";

@@ -10,7 +10,7 @@ import {
   storeTokenInBrowser,
   stubGraphQL,
   tokenResponse,
-} from "./helpers";
+} from "../../helpers";
 
 describe("the host's ownerId", () => {
   it("while undefined, keeps and uses the stored token", async () => {

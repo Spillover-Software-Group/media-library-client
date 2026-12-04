@@ -26,17 +26,16 @@ npm start          # Vite dev server on :1234, serves the dummy harness app
 npm run build      # builds dist/media-library.es.js + dist/style.css (ES lib)
 npm run check      # biome check . && knip - read-only, this is the verification command
 npm run fix        # biome check --write . - MODIFIES FILES, never run it to verify
+npm test           # Vitest suite under jsdom, single run
 ```
 
-`npm run build` is this package's only other check: three apps install it straight from git, so a
-tree that does not build breaks them.
+`npm run build` is the remaining check: three apps install it straight from git, so a tree that
+does not build breaks them.
 
 `npm run check` gets there through a list of
 per-file rule suppressions at the end of `biome.jsonc`, covering findings that already existed when
 a rule was turned on. **Do not add an entry there to make your own code pass; fix the code.** Deleting an
-entry after cleaning a file up is always welcome, and is how that list is meant to shrink. There is
-no test suite here (see below), so a fix in this package cannot be verified by running anything
-beyond `npm run check` itself — read the diff by hand before trusting it, and never run
+entry after cleaning a file up is always welcome, and is how that list is meant to shrink. Never run
 `biome check --write` on a rule you have not first confirmed by reading the code.
 
 `tsconfig.json` exists only so Biome's `noUnresolvedImports` can read path aliases from it
@@ -48,7 +47,7 @@ duplicates: unused *exports* are not checked, because `useFolder/queries.js` rea
 named exports through a dynamic `queries[key]` lookup that no static tool can trace, and sorting
 genuine dead exports from that pattern is its own pass.
 
-Or via Docker/DIP from the `media-library/` repo root: `dip provision` (once), `dip up -d`, `dip c check` (this package's lint), `dip c s` (client dev server), `dip c npm <cmd>`, `dip a s` (API server on :3030). There is **no `dip c test`**, because there is no test suite to run: add a `test` script and a line in the parent's `dip.yml` on the day this package gets its first test.
+Or via Docker/DIP from the `media-library/` repo root: `dip provision` (once), `dip up -d`, `dip c check` (this package's lint), `dip c s` (client dev server), `dip c test` (this package's suite), `dip c npm <cmd>`, `dip a s` (API server on :3030).
 The container has its **own `node_modules`**, a named Docker volume, not the host tree, so the two can
 hold different dependency versions and the container is stale after any `package-lock.json` change
 until someone runs `dip c npm ci` in it. If a container-side `check` fails on the config itself
@@ -77,13 +76,25 @@ version manager gets no warning at all.
 
 **Provider stack** (`src/main.jsx` → `src/Wrapper.jsx`): `AuthProvider` → `OptionsProvider` → `ApolloProvider` → `AccountsProvider`. All host-app props (`handleSelected`, `selectableFileTypes`, `maxSelectableSize`, `autoSelect`, `icons`, …) flow into `OptionsProvider` and are read anywhere via `useOptions()`. Several options accept a value or a predicate function. Every file reaches the host's `handleSelected` through `useHandOverFiles`; a new path that hands files over goes through it too. For a host that passes `selectableMedia` it keeps back what `selectableFileTypes` or `maxSelectableSize` refuses and says why; any other host gets every file it opens, because full-page libraries use opening to show a file of any type.
 
-**Auth** (`src/hooks/useAuth.jsx`): self-contained SSO. If no valid token, `AuthProvider` renders an iframe pointing at the API's `/sso` endpoint; the iframe posts an `SSO_CALLBACK` message with an OAuth token, which is stored in localStorage keyed to the `ownerId` prop. Changing `ownerId` invalidates the token (keeps auth in sync with the host app); a GraphQL 401 triggers `reauth()` via the Apollo error link. The Apollo link chain uses `createUploadLink` so mutations can carry multipart file uploads.
+**Auth** (`src/hooks/useAuth.jsx`, `src/hooks/auth/`): self-contained SSO through the API's `/sso`, which posts an `SSO_CALLBACK` message to the page that framed or opened it. **The sign-in never shows a form inside the widget.** With no usable token, `AuthProvider` runs `/sso?prompt=none` in a hidden frame; when that fails or does not answer in 10 seconds it shows `SignInPanel`, whose button opens `/sso` in a popup. Accept a sign-in message only from the frame or popup that was opened for it. The token lives in localStorage, shared by every widget on the page and every tab, and is tagged with the host's `ownerId`: a token stored for a different `ownerId` is not used, and an undefined `ownerId` (the host still loading its user) uses whatever is stored. It is renewed silently 2 minutes before it expires, only while the page is visible and one tab at a time (`navigator.locks`, then a re-read of the stored token), because each renewal is a sign-in at Accounts and the API keeps its pending sign-ins in one cookie. Requests read the token as they are sent (`Wrapper.jsx`): a 401 renews once and retries once, and a failed renewal or a second 401 shows the panel. The Apollo link chain uses `createUploadLink` so mutations can carry multipart file uploads.
 
 **Client-side state** (`src/cache.js`): Apollo reactive vars — `currentAccountId`, `currentMediaBrowser`, `currentFolderId`, `currentFolderName` — exposed as `@client` Query fields. GraphQL operations inject them with the `field @client @export(as: "var")` pattern, so queries/mutations automatically target the current account/folder without prop drilling. The `useCurrentX` hooks return `[value, reactiveVar]` — the var itself is the setter.
 
 **Media browsers**: the sidebar switches `currentMediaBrowser` between `account` (My Media), `global` (Spillover Stock), `favorites`, `deleted`, and `canva`. Each key maps to a `{ query, extractFolder }` pair in `src/hooks/useFolder/queries.js`; `useFolder` runs the active one (polling every 1.5s, but only while inside the "Exported from Canva" folder). Adding a browser means adding a query there, a sidebar entry, and an actions list in `useFileActions`.
 
 **File browser UI**: built on Chonky. `src/hooks/useFileActions.jsx` defines custom actions (`defineFileAction`) and maps action ids → handler hooks (`useDeleteFilesAction`, `useMoveFilesAction`, etc.), with the available action set varying per media browser. Mutation hooks go through `useMutationAndRefetch`, which auto-refetches the current browser's folder query. Chonky's built-in DnD provider is disabled; `MediaLibraryContainer` creates its own `DndProvider` so `UploadArea` can use `useDrop` (two HTML5 backends would conflict).
+
+## Tests
+
+Vitest with jsdom and Testing Library for React, at the last release lines that support React 17 and
+vite 5, pinned exactly; jsdom is pinned at the one version every frontend in the monorepo runs.
+Tests mirror their subject under `test/`, with the one setup file and the shared helpers
+(`renderWidget`, a GraphQL `fetch` stub, sign-in messages) beside them. Fake only what is outside the
+widget: `fetch`, `window.open`, `postMessage` events, `navigator.locks`, page visibility, timers.
+Never mock the widget's own hooks or components. The pending silent sign-in and the Apollo cache
+live in module scope, so `test/setup.js` answers any open sign-in and resets the cache after each
+test; a new piece of module state needs the same. Testing Library's `waitFor` and `findBy*` hang
+under fake timers: advance time with the `advanceTime` helper and assert after it.
 
 ## Constraints from being embedded in host apps
 

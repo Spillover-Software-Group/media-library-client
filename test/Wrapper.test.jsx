@@ -25,7 +25,7 @@ async function renderWithStoredToken(statuses) {
 
 const sentTokens = (requests) => requests.map((r) => r.authorization);
 
-describe("requests", () => {
+describe("requests to the library API", () => {
   it("send the stored token to the library's API", async () => {
     const requests = await renderWithStoredToken();
 
