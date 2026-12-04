@@ -811,11 +811,20 @@ function l5({ layout: e = "library", sso: t, signingIn: r, onToken: n, onRetry: 
   const a = Ae(null), o = Ae(Number.NEGATIVE_INFINITY);
   ye(() => {
     if (r) return;
-    const u = () => {
-      document.visibilityState === "visible" && (a.current && !a.current.closed || Date.now() - o.current < u5 || (o.current = Date.now(), i()));
+    let u = null;
+    const l = () => {
+      if (document.visibilityState !== "visible" || a.current && !a.current.closed) return;
+      const c = o.current + u5 - Date.now();
+      if (c > 0) {
+        u ?? (u = setTimeout(() => {
+          u = null, l();
+        }, c));
+        return;
+      }
+      o.current = Date.now(), i();
     };
-    return window.addEventListener("focus", u), document.addEventListener("visibilitychange", u), () => {
-      window.removeEventListener("focus", u), document.removeEventListener("visibilitychange", u);
+    return window.addEventListener("focus", l), document.addEventListener("visibilitychange", l), () => {
+      clearTimeout(u), window.removeEventListener("focus", l), document.removeEventListener("visibilitychange", l);
     };
   }, [r, i]), ye(
     () => ME(
