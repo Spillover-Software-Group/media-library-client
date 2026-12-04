@@ -130,10 +130,22 @@ describe("signing in again when the person comes back to the page", () => {
     await advanceTime(14_999);
     await focusPage();
     expect(silentFrame()).toBeNull();
+  });
 
-    await advanceTime(1);
+  it("signs in once the 15 seconds are up after a return inside them", async () => {
+    vi.useFakeTimers();
+    await renderSignInPanel();
     await focusPage();
-    expect(silentFrame()).not.toBeNull();
+    await answerRetry({ error: "login_required" });
+    await advanceTime(8_000);
+
+    await focusPage();
+    expect(silentFrame()).toBeNull();
+    await advanceTime(7_000);
+    await answerRetry(tokenResponse("signed-in-in-the-popup"));
+
+    expect(dropZone()).not.toBeNull();
+    expect(signInButton()).toBeNull();
   });
 
   it("starts no sign-in when the page becomes hidden", async () => {

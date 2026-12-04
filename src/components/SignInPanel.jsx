@@ -30,15 +30,26 @@ function SignInPanel({ layout = "library", sso, signingIn, onToken, onRetry }) {
   const popupRef = useRef(null);
   const lastRetryAt = useRef(Number.NEGATIVE_INFINITY);
 
-  // Not while the page is hidden, nor while a popup sign-in is open. A retry that fails changes
-  // nothing on the panel; one that succeeds stores a token, which opens the library.
+  // Not while the page is hidden, nor while a popup sign-in is open. A return inside the 15 seconds
+  // retries once they are up (a popup a password manager fills closes that fast). A retry that
+  // fails changes nothing on the panel; one that succeeds stores a token, which opens the library.
   useEffect(() => {
     if (signingIn) return;
+
+    let deferred = null;
 
     const retry = () => {
       if (document.visibilityState !== "visible") return;
       if (popupRef.current && !popupRef.current.closed) return;
-      if (Date.now() - lastRetryAt.current < RETRY_EVERY_MS) return;
+
+      const wait = lastRetryAt.current + RETRY_EVERY_MS - Date.now();
+      if (wait > 0) {
+        deferred ??= setTimeout(() => {
+          deferred = null;
+          retry();
+        }, wait);
+        return;
+      }
 
       lastRetryAt.current = Date.now();
       onRetry();
@@ -48,6 +59,7 @@ function SignInPanel({ layout = "library", sso, signingIn, onToken, onRetry }) {
     document.addEventListener("visibilitychange", retry);
 
     return () => {
+      clearTimeout(deferred);
       window.removeEventListener("focus", retry);
       document.removeEventListener("visibilitychange", retry);
     };
