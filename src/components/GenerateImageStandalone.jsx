@@ -5,11 +5,14 @@ import GenerateImage from "./MediaBrowser/GenerateImage";
 
 function GenerateImageStandalone(props) {
   return (
-    // If `ownerId` changes, the current token will be invalidated
-    // and a new one will be requested.
-    // This is so that our auth is in sync with the parent app's auth.
-    // This could be a userId or a token, for example.
-    <AuthProvider mode={props.mode} ownerId={props.ownerId}>
+    // `ownerId` keeps auth in step with the host app (a user id or a token, for example): a
+    // token stored for a different `ownerId` is not used. An undefined one, while the host is
+    // still loading its user, uses whatever token is stored.
+    <AuthProvider
+      mode={props.mode}
+      ownerId={props.ownerId}
+      layout="generateImage"
+    >
       <Wrapper {...props}>
         <div className="spillover-media-library sml-flex sml-flex-col sml-gap-4">
           <AccountSwitcher />
