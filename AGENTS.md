@@ -38,6 +38,16 @@ a rule was turned on. **Do not add an entry there to make your own code pass; fi
 entry after cleaning a file up is always welcome, and is how that list is meant to shrink. Never run
 `biome check --write` on a rule you have not first confirmed by reading the code.
 
+The test-only rules Biome has no built-in for (the team's testing rules: raised limits, sleeps,
+fake clocks, `querySelector`, class assertions and the rest) are plugins from the `@spillover/lint`
+dev dependency, loaded in the `test/**` override of `biome.jsonc`; its README lists what each one
+flags. A plugin fails open, so `test/lint/canary.js` holds one suppressed line per rule, and the
+check fails when a rule stops matching there. Biome reads the rules from `node_modules`, so a
+checkout without them installed fails the check with "Cannot read file": run `npm install`. The
+files that broke a rule when it was turned on sit in the generated block at the end of
+`biome.jsonc`, written by `npx biome-baseline .`; `npx biome-baseline . --check` writes nothing
+and fails when the block and the code disagree.
+
 `tsconfig.json` exists only so Biome's `noUnresolvedImports` can read path aliases from it
 (`allowJs: true, checkJs: false`; this package has no TypeScript files and none are planned). A
 package with no `exports` map and no root `index` file — `chonky`, `react-dnd`, and their kin —
