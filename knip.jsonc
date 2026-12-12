@@ -15,9 +15,6 @@
   ],
   "ignoreDependencies": [
     // Read from `.postcssrc.json` as `"tailwindcss": {}`, which knip does not follow.
-    "tailwindcss",
-    // Its rules are named only as plugin paths in biome.jsonc, which knip's Biome plugin does not
-    // follow.
-    "@spillover/lint"
+    "tailwindcss"
   ]
 }

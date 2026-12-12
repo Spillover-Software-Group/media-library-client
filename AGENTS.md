@@ -45,8 +45,8 @@ flags. A plugin fails open, so `test/lint/canary.js` holds one suppressed line p
 check fails when a rule stops matching there. Biome reads the rules from `node_modules`, so a
 checkout without them installed fails the check with "Cannot read file": run `npm install`. The
 files that broke a rule when it was turned on sit in the generated block at the end of
-`biome.jsonc`, written by `npx biome-baseline .`; `npx biome-baseline . --check` writes nothing
-and fails when the block and the code disagree.
+`biome.jsonc`, written by `npx biome-baseline .`; `npm run check` runs `biome-baseline . --check`,
+which writes nothing and fails when the block and the code disagree.
 
 `tsconfig.json` exists only so Biome's `noUnresolvedImports` can read path aliases from it
 (`allowJs: true, checkJs: false`; this package has no TypeScript files and none are planned). A
