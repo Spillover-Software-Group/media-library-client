@@ -25,6 +25,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.5.10",
     "@fortawesome/fontawesome-free": "^6.6.0",
+    "@spillover/lint": "github:Spillover-Software-Group/spillover-lint#js-v0.2.0",
     "@testing-library/react": "12.1.5",
     "@vitejs/plugin-react-swc": "^3.7.0",
     "jsdom": "29.1.1",
@@ -42,7 +43,7 @@
     "build": "NODE_ENV=production vite build",
     "//": "HACK: hack for React 16",
     "postbuild": "perl -pi -e 's/\\.useInsertionEffect/[\"useInsertion\"+\"Effect\"]/g' ./dist/media-library.es.js",
-    "check": "biome check --error-on-warnings . && knip",
+    "check": "biome check --error-on-warnings . && biome-baseline . --check && knip",
     "fix": "biome check --write .",
     "test": "vitest run"
   },
