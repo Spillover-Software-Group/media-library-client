@@ -5,6 +5,10 @@
   // access neither knip nor Biome's `noDynamicNamespaceImportAccess` (baselined on that file) can
   // trace, so sorting genuine dead exports from that pattern is its own pass.
   "include": ["files", "dependencies", "unlisted", "duplicates"],
+  "entry": [
+    // Read by Biome to prove each lint plugin still loads and matches; nothing imports it.
+    "test/lint/canary.js"
+  ],
   "ignore": [
     // Committed build output, not source. Same reason `biome.jsonc` excludes `dist/`.
     "dist/**"
