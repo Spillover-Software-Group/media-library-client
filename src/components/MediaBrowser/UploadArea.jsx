@@ -14,20 +14,21 @@ function UploadArea({ children, handleUploaded }, ref) {
 
   const uploadFiles = useUploadFiles();
 
-  const onChange = async (e) => {
-    const { files } = e.target;
-    if (!files) return;
+  const upload = async (files) => {
+    const uploaded = await uploadFiles(files);
+    if (uploaded.length) handleUploaded?.(uploaded);
+  };
 
-    const { data } = await uploadFiles(Array.from(files));
-    if (handleUploaded) handleUploaded(data.uploadFiles);
+  const onChange = (e) => {
+    const { files } = e.target;
+    if (files) upload(Array.from(files));
   };
 
   const [, uploadDropZoneRef] = useDrop({
     accept: [NativeTypes.FILE],
 
-    async drop({ files }) {
-      const { data } = await uploadFiles(files);
-      if (handleUploaded) handleUploaded(data.uploadFiles);
+    drop({ files }) {
+      upload(files);
     },
 
     canDrop({ files }) {

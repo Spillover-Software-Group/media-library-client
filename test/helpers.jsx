@@ -1,8 +1,9 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
 import GenerateImageStandalone from "../src/components/GenerateImageStandalone";
 import UploadAreaStandalone from "../src/components/UploadAreaStandalone";
+import stubGraphQL from "./stubGraphQL";
 
 // The development endpoints from `src/config`, as the browser sees them.
 const SSO_URL = "http://localhost:3030/sso";
@@ -55,36 +56,16 @@ const tokenResponse = (accessToken) => ({
   expires_in: 3600,
 });
 
-const currentUser = {
-  currentUser: { __typename: "User", id: "user-1", role: "user", accounts: [] },
-};
-
-// Answers every GraphQL request with `statuses[n]` (200 past the end of the list) and records
-// what each one carried.
-function stubGraphQL(statuses = []) {
-  const requests = [];
-
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((url, init) => {
-      const status = statuses[requests.length] ?? 200;
-      requests.push({
-        url,
-        authorization: new Headers(init.headers).get("authorization"),
-      });
-      const body =
-        status === 200 ? { data: currentUser } : { error: "unauthorized" };
-
-      return Promise.resolve(
-        new Response(JSON.stringify(body), {
-          status,
-          headers: { "content-type": "application/json" },
-        }),
-      );
-    }),
-  );
-
-  return requests;
+// Picks files the way a person does: a click on the drop zone opens the browser's file picker,
+// which jsdom does not have, so the input it was opened for is handed the files.
+function pickFiles(files) {
+  const openPicker = vi
+    .spyOn(HTMLInputElement.prototype, "click")
+    .mockImplementation(() => undefined);
+  fireEvent.click(dropZone());
+  const [input] = openPicker.mock.contexts;
+  openPicker.mockRestore();
+  fireEvent.change(input, { target: { files } });
 }
 
 // Renders a widget the way a host does. The drop zone is the lightest of the exports; the
@@ -170,6 +151,7 @@ export {
   GenerateImageStandalone,
   GRAPHQL_URL,
   panelText,
+  pickFiles,
   postSignInAnswer,
   renderWidget,
   SSO_URL,
