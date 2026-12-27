@@ -1,9 +1,8 @@
 import { setChonkyDefaults } from "chonky";
 import { ChonkyIconFA } from "chonky-icon-fontawesome";
-import { DndProvider } from "react-dnd";
-import { HTML5Backend } from "react-dnd-html5-backend";
 import useOptions from "../hooks/useOptions";
 import AccountSwitcher from "./AccountSwitcher";
+import DragDropProvider from "./DragDropProvider";
 import Icon from "./Icon";
 import MediaBrowser from "./MediaBrowser";
 import Sidebar from "./Sidebar";
@@ -23,7 +22,7 @@ function MediaLibraryContainer() {
   setChonkyDefaults({ iconComponent: IconComponent });
 
   return (
-    <DndProvider backend={HTML5Backend}>
+    <DragDropProvider>
       <div className="spillover-media-library sml-flex sml-h-full sml-justify-center sml-items-center">
         <div className="sml-w-full sml-h-full sml-flex">
           <div className="sml-w-full sml-h-full">
@@ -50,7 +49,7 @@ function MediaLibraryContainer() {
           </div>
         </div>
       </div>
-    </DndProvider>
+    </DragDropProvider>
   );
 }
 

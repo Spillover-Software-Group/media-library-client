@@ -96,7 +96,7 @@ version manager gets no warning at all.
 
 **Media browsers**: the sidebar switches `currentMediaBrowser` between `account` (My Media), `global` (Spillover Stock), `favorites`, `deleted`, and `canva`. Each key maps to a `{ query, extractFolder }` pair in `src/hooks/useFolder/queries.js`; `useFolder` runs the active one (polling every 1.5s, but only while inside the "Exported from Canva" folder). Adding a browser means adding a query there, a sidebar entry, and an actions list in `useFileActions`.
 
-**File browser UI**: built on Chonky. `src/hooks/useFileActions.jsx` defines custom actions (`defineFileAction`) and maps action ids → handler hooks (`useDeleteFilesAction`, `useMoveFilesAction`, etc.), with the available action set varying per media browser. Mutation hooks go through `useMutationAndRefetch`, which auto-refetches the current browser's folder query. Chonky's built-in DnD provider is disabled; `MediaLibraryContainer` creates its own `DndProvider` so `UploadArea` can use `useDrop` (two HTML5 backends would conflict).
+**File browser UI**: built on Chonky. `src/hooks/useFileActions.jsx` defines custom actions (`defineFileAction`) and maps action ids → handler hooks (`useDeleteFilesAction`, `useMoveFilesAction`, etc.), with the available action set varying per media browser. Mutation hooks go through `useMutationAndRefetch`, which auto-refetches the current browser's folder query. Chonky's built-in DnD provider is disabled; everything that uses `useDrop` sits in our `DragDropProvider`, which holds the page's one drag and drop manager (two HTML5 backends would conflict).
 
 ## Tests
 

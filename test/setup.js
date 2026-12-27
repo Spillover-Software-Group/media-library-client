@@ -18,6 +18,8 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   window.localStorage.clear();
+  // The drag and drop manager lives in module scope, with any drag a test left unfinished.
+  window.dispatchEvent(new Event("dragend"));
   // Stand-in popups live outside what `cleanup` unmounts.
   document.body.replaceChildren();
 });
