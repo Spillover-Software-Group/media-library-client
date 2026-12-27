@@ -1,9 +1,8 @@
 import { useRef } from "react";
-import { DndProvider } from "react-dnd";
-import { HTML5Backend } from "react-dnd-html5-backend";
 import { AuthProvider } from "../hooks/useAuth";
 import Wrapper from "../Wrapper";
 import AccountSwitcher from "./AccountSwitcher";
+import DragDropProvider from "./DragDropProvider";
 import UploadArea from "./MediaBrowser/UploadArea";
 
 function UploadAreaStandalone({ handleUploaded, ...props }) {
@@ -21,13 +20,13 @@ function UploadAreaStandalone({ handleUploaded, ...props }) {
           className="spillover-media-library sml-flex sml-h-full sml-w-full"
         >
           <AccountSwitcher />
-          <DndProvider backend={HTML5Backend}>
+          <DragDropProvider>
             <UploadArea ref={uploadAreaRef} handleUploaded={handleUploaded}>
               <div className="sml-h-full sml-w-full sml-flex sml-items-center sml-justify-center sml-p-4 sml-border-dashed sml-border-2 sml-border-slate-300 sml-rounded-md sml-text-sm sml-cursor-pointer sml-select-none sml-text-slate-600">
                 <p>Click or drag files here to upload</p>
               </div>
             </UploadArea>
-          </DndProvider>
+          </DragDropProvider>
         </div>
       </Wrapper>
     </AuthProvider>

@@ -170,7 +170,7 @@ function MediaBrowser() {
 
   return (
     <FileBrowser
-      // We're creating our own DndProvider in MediaLibraryContainer
+      // MediaLibraryContainer renders our DragDropProvider,
       // so we can use the hook `useDrop` in useUploadFiles.
       // SEE: https://chonky.io/docs/2.x/basics/drag-n-drop#cannot-have-two-html5-backends
       disableDragAndDropProvider

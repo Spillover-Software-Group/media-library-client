@@ -1,49 +1,9 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { pickFiles, renderWidget, storeTokenInBrowser } from "../helpers";
-import stubGraphQL, { accountWithFolder } from "../stubGraphQL";
-
-const ACCOUNTS = [
-  accountWithFolder("account-1", "folder-1"),
-  accountWithFolder("account-2", "folder-2"),
-];
-
-const photos = (count) =>
-  Array.from(
-    { length: count },
-    (_, n) => new File(["photo"], `photo-${n}.jpg`, { type: "image/jpeg" }),
-  );
+import { photos, pickFiles, renderUploadArea } from "../helpers";
 
 const names = (files) => files.map((file) => file.name);
-
-// Renders the upload area with its account open, and records each upload the API gets.
-// `answerUpload(n)` gives the status the nth one is answered with, or a promise of it.
-async function renderUploadArea({ answerUpload = () => 200, ...props } = {}) {
-  const uploads = [];
-  stubGraphQL([], {
-    accounts: ACCOUNTS,
-    onUpload: (upload) => {
-      uploads.push(upload);
-      return answerUpload(uploads.length);
-    },
-  });
-  storeTokenInBrowser();
-
-  const onSelectedAccountChange = vi.fn();
-  const openAccount = async (id, render) => {
-    const result = render({ defaultAccountId: id, onSelectedAccountChange });
-    await waitFor(() =>
-      expect(onSelectedAccountChange).toHaveBeenLastCalledWith(id),
-    );
-    return result;
-  };
-  const { setProps } = await openAccount("account-1", (more) =>
-    renderWidget({ ...props, ...more }),
-  );
-
-  return { uploads, switchAccount: (id) => openAccount(id, setProps) };
-}
 
 // The status of each refusal logged: the Apollo link logs it, then the hook, inside Apollo's error.
 const loggedStatuses = (logged) =>

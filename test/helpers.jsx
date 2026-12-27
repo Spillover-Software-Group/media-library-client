@@ -1,9 +1,15 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { expect, vi } from "vitest";
 
 import GenerateImageStandalone from "../src/components/GenerateImageStandalone";
 import UploadAreaStandalone from "../src/components/UploadAreaStandalone";
-import stubGraphQL from "./stubGraphQL";
+import stubGraphQL, { accountWithFolder } from "./stubGraphQL";
 
 // The development endpoints from `src/config`, as the browser sees them.
 const SSO_URL = "http://localhost:3030/sso";
@@ -79,6 +85,69 @@ function renderWidget(props = {}, Widget = UploadAreaStandalone) {
   return { ...result, setProps: (more) => result.rerender(element(more)) };
 }
 
+const ACCOUNTS = [
+  accountWithFolder("account-1", "folder-1"),
+  accountWithFolder("account-2", "folder-2"),
+];
+
+const photos = (count) =>
+  Array.from(
+    { length: count },
+    (_, n) => new File(["photo"], `photo-${n}.jpg`, { type: "image/jpeg" }),
+  );
+
+// Renders the upload area with its account open, and records each upload the API gets.
+// `answerUpload(n)` gives the status the nth one is answered with, or a promise of it.
+async function renderUploadArea({ answerUpload = () => 200, ...props } = {}) {
+  const uploads = [];
+  stubGraphQL([], {
+    accounts: ACCOUNTS,
+    onUpload: (upload) => {
+      uploads.push(upload);
+      return answerUpload(uploads.length);
+    },
+  });
+  storeTokenInBrowser();
+
+  const onSelectedAccountChange = vi.fn();
+  const openAccount = async (id, show) => {
+    const result = show({ defaultAccountId: id, onSelectedAccountChange });
+    await waitFor(() =>
+      expect(onSelectedAccountChange).toHaveBeenLastCalledWith(id),
+    );
+    return result;
+  };
+  const { setProps, unmount } = await openAccount("account-1", (more) =>
+    renderWidget({ ...props, ...more }),
+  );
+
+  return {
+    uploads,
+    unmount,
+    switchAccount: (id) => openAccount(id, setProps),
+  };
+}
+
+// Drags files in from the computer and lets them go over the drop zone.
+function dropFiles(files, zone = dropZone()) {
+  const event = {
+    dataTransfer: { types: ["Files"], files, getData: () => "" },
+  };
+  fireEvent.dragEnter(zone, event);
+  fireEvent.dragOver(zone, event);
+  fireEvent.drop(zone, event);
+}
+
+// Starts to drag a link of the host page, and gets as far as the link itself.
+function dragPageLink() {
+  const link = document.createElement("a");
+  document.body.appendChild(link);
+  const event = { dataTransfer: { types: ["text/uri-list"] } };
+  fireEvent.dragStart(link, event);
+  fireEvent.dragEnter(link, event);
+  return link;
+}
+
 const SILENT_FRAME_TITLE = "Media Library sign-in";
 const silentFrame = () => screen.queryByTitle(SILENT_FRAME_TITLE);
 const silentFrames = () => screen.queryAllByTitle(SILENT_FRAME_TITLE);
@@ -145,14 +214,18 @@ export {
   actAndSettle,
   advanceTime,
   answerOpenSignIns,
+  dragPageLink,
+  dropFiles,
   dropZone,
   dropZones,
   focusPage,
   GenerateImageStandalone,
   GRAPHQL_URL,
   panelText,
+  photos,
   pickFiles,
   postSignInAnswer,
+  renderUploadArea,
   renderWidget,
   SSO_URL,
   setPageVisibility,
